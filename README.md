@@ -9,20 +9,20 @@ Live site: https://obsidianjuggernaut.github.io/
 1. Open the site and tap "Post a new month".
 2. Upload the Excel spreadsheet from the church office.
 3. Check the summary (service date, member count, month) and enter the ministry code.
-4. Tap "Post the list & get the link", then Copy / Text / Email the short link.
+4. Tap "Post the list & get the link", then Copy / Text / Email the link. The link is different every month, so send the new one each time.
 
 No JSON, no git, no file naming. The month is read from the spreadsheet itself.
 
 ## How it works
 
 - **This repo is the site.** GitHub Pages serves `index.html` and the published lists in `lists/` (one `<mmmyyyy>.json` per month, plus `manifest.json` naming every published month).
-- **Publishing** goes through a Cloudflare Worker. The page POSTs the parsed list and the ministry code; the Worker verifies the code, commits `lists/<id>.json` and the updated manifest with a repo-scoped token, and returns the short link `?list=<id>`.
-- **Loading**: `?list=<id>` opens that month. With no parameter, the page opens the current month, or falls back to the newest published month (via the manifest) with a note. Old `#data=` links still render.
+- **Publishing** goes through a Cloudflare Worker. The page encrypts the parsed list in the browser and POSTs it with the ministry code; the Worker verifies the code, commits the encrypted `lists/<id>.json` and the updated manifest with a repo-scoped token, and returns the address `?list=<id>`. The page then adds the key, so the link to share is `?list=<id>#k=<key>`. The Worker never receives the key.
+- **Loading**: `?list=<id>#k=<key>` opens that month. Without the key, or at the bare site address, the page shows a notice that the list is protected. Posting a month again makes a new key, and the earlier link for that month stops working. Old `#data=` links still render.
 - **Privacy**: each list is stored scrambled (AES-256-GCM) with its own random key. The key travels only in the link, after `#k=`, and browsers do not send that part to GitHub. Anyone with a month's link can read that month, so send it only to the ministry. Never commit a readable list: the scrambled text sits in `onDeck` because the publish Worker keeps only known fields.
 
 ## Monthly data format
 
-`lists/<mmmyyyy>.json`:
+This is the readable form, before encryption. Never commit a real list in this form; `lists/example.json` is made-up data.
 
 ```json
 {
@@ -40,8 +40,8 @@ Row 1-4: church name, address, service date (weekday name triggers detection). H
 
 ## Backup publish path (if the Worker is down)
 
-The `update-communion` skill on Sedric's Mac copies a month JSON into `lists/`, updates the manifest, commits, and pushes. Same result, no Worker involved.
+The `update-communion` skill on Sedric's Mac encrypts a month JSON, writes only the encrypted file into `lists/`, updates the manifest, commits, and pushes. Same result, no Worker involved.
 
 ## History
 
-The dashboard previously lived at `/nsbc-communion-delivery/`; that address now redirects here, forwarding `?list=` and `#data=` links. The v1 flow (Save JSON, manual git push, `#data=` long links) was retired 2026-07-17.
+The dashboard previously lived at `/nsbc-communion-delivery/`; that address no longer works. The v1 flow (Save JSON, manual git push, `#data=` long links) was retired 2026-07-17.
